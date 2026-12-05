@@ -308,6 +308,8 @@ export const confirmCheckoutSession = asyncHandler(async (req: Request, res: Res
   res.status(201).json({
     orderId: result.orderId,
     trackingUrl: result.trackingUrl,
+    // La llave para calificar la compra desde la pantalla de confirmación.
+    trackingToken: result.trackingToken,
     returnUrl: session.returnUrl,
   });
 });

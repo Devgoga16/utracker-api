@@ -106,5 +106,9 @@ export const createStoreOrder = asyncHandler(async (req: Request, res: Response)
   // validar y cobrar igual, y duplicarlas garantizaria que una se atrase.
   const result = await createPublicOrder(tenant, req.body, 'tienda online');
 
-  res.status(201).json({ orderId: result.orderId, trackingUrl: result.trackingUrl });
+  res.status(201).json({
+    orderId: result.orderId,
+    trackingUrl: result.trackingUrl,
+    trackingToken: result.trackingToken,
+  });
 });

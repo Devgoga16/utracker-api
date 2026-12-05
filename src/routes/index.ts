@@ -23,6 +23,7 @@ import { invitationRoutes, teamRoutes } from './team.routes';
 import { showcaseRoutes } from './showcase.routes';
 import { posRoutes } from './pos.routes';
 import { referralRoutes } from './referral.routes';
+import { reviewRoutes } from './review.routes';
 
 export const router = Router();
 
@@ -52,6 +53,8 @@ router.use('/subscription', subscriptionRoutes);
 router.use('/billing', billingRoutes);
 // Invita y gana: el código del negocio y la consulta pública del registro.
 router.use('/referrals', referralRoutes);
+// Calificaciones de los clientes: la pública al comprar y la lista del negocio.
+router.use('/reviews', reviewRoutes);
 router.use('/campaigns', campaignRoutes);
 // API publica para webs externas; su propio CORS, abierto.
 router.use('/storefront', storefrontRoutes);

@@ -392,3 +392,27 @@ export function notifyCustomerStateChange(opts: {
   void sendWhatsappMessage(customerPhone, lines, opts.session);
 }
 
+/**
+ * Avisa al dueño de una calificación baja apenas llega: todavía está a tiempo
+ * de escribirle al cliente y arreglarlo.
+ */
+export function notifyOwnerLowReview(opts: {
+  ownerPhone: string;
+  customerName: string;
+  experience: number;
+  store: number;
+  comment?: string;
+  session?: MaybeSession;
+}): void {
+  const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const lines = [
+    `⚠️ *Calificación baja de ${opts.customerName}*`,
+    '',
+    `Cómo fue comprar: ${stars(opts.experience)}`,
+    `La tienda: ${stars(opts.store)}`,
+  ];
+  if (opts.comment) lines.push('', `_"${opts.comment}"_`);
+  lines.push('', 'Escríbele para saber qué pasó: todavía estás a tiempo de arreglarlo.');
+
+  void sendWhatsappMessage(opts.ownerPhone, lines.join('\n'), opts.session);
+}
