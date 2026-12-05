@@ -7,6 +7,8 @@ export interface ICheckoutSessionItem {
   product: Types.ObjectId;
   quantity: number;
   variant?: string;
+  /** Lo que el cliente completó, por id de campo. Se vuelve a validar al confirmar. */
+  customizations?: Record<string, string>;
 }
 
 /**
@@ -41,6 +43,7 @@ const itemSchema = new Schema<ICheckoutSessionItem>(
     product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
     quantity: { type: Number, required: true, min: 1 },
     variant: { type: String },
+    customizations: { type: Schema.Types.Mixed },
   },
   { _id: false },
 );

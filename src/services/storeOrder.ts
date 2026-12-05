@@ -9,11 +9,14 @@ import { ApiError } from '../utils/ApiError';
 import { buildHistoryEntry } from './stateHistory';
 import { notifyOwnerNewOrder, notifyCustomerNewOrder, sessionForTenant } from './whatsapp';
 import { syncOrderStock } from './orderStock';
+import { customizationSummary, resolveCustomizations, type CustomizationInput } from './customization';
 
 export interface StoreOrderItemInput {
   productId: string;
   quantity: number;
   variant?: string;
+  /** Lo que el cliente completó del producto personalizable, por id de campo. */
+  customizations?: CustomizationInput;
 }
 
 export interface StoreOrderInput {
@@ -81,7 +84,8 @@ export async function priceCart(tenantId: Types.ObjectId, itemsInput: StoreOrder
       throw ApiError.badRequest(`La opción "${input.variant}" ya no existe en "${product.name}"`);
     }
 
-    const unitPrice = product.price + (variant?.priceModifier ?? 0);
+    const { customizations, extra } = resolveCustomizations(product, input.customizations);
+    const unitPrice = product.price + (variant?.priceModifier ?? 0) + extra;
 
     return {
       product: product._id,
@@ -89,6 +93,7 @@ export async function priceCart(tenantId: Types.ObjectId, itemsInput: StoreOrder
       unitPrice,
       quantity,
       variant: variant?.name,
+      customizations: customizations.length ? customizations : undefined,
       advance: advanceForLine(product, unitPrice, quantity),
       imageUrl: product.images?.[0],
       preparationDays: product.preparationDays ?? 0,
@@ -190,6 +195,7 @@ export async function createPublicOrder(
       unitPrice: l.unitPrice,
       quantity: l.quantity,
       variant: l.variant,
+      customizations: l.customizations,
     })),
     totalAmount,
     type: resolvedType as 'pickup' | 'delivery_own',
@@ -227,6 +233,7 @@ export async function createPublicOrder(
     name: l.variant ? `${l.name} (${l.variant})` : l.name,
     quantity: l.quantity,
     unitPrice: l.unitPrice,
+    detail: customizationSummary(l.customizations),
   }));
 
   // La sesion del negocio: propia si la tiene, compartida si no.

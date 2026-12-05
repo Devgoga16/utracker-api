@@ -5,6 +5,40 @@ export interface IProductVariant {
   priceModifier: number;
 }
 
+export type CustomFieldType = 'choice' | 'text' | 'number';
+
+export interface ICustomFieldOption {
+  label: string;
+  /** Lo que suma al precio si se elige. 0 = no cambia el precio. */
+  price: number;
+}
+
+/**
+ * Algo que el cliente completa al pedir: la talla, el nombre que va en la
+ * espalda, el número, la dedicatoria de la torta.
+ *
+ * Las variantes siguen existiendo y son otra cosa: una lista de versiones del
+ * producto con su precio. Esto es lo que se escribe o se elige por pedido, y
+ * puede haber varios campos a la vez.
+ */
+export interface IProductCustomField {
+  _id: Types.ObjectId;
+  label: string;
+  type: CustomFieldType;
+  required: boolean;
+  /** Solo 'choice'. */
+  options: ICustomFieldOption[];
+  /** Solo 'text'. */
+  maxLength?: number;
+  /** Solo 'number'. */
+  min?: number;
+  max?: number;
+  /** 'text' y 'number': lo que suma al precio si el cliente lo completa. */
+  price: number;
+  /** Ejemplo que se ve en el campo vacío: "PÉREZ". */
+  placeholder?: string;
+}
+
 export type CatalogKind = 'product' | 'service';
 
 /**
@@ -35,6 +69,7 @@ export interface IProduct {
   category?: string;
   attributes: IProductAttribute[];
   variants: IProductVariant[];
+  customFields: IProductCustomField[];
   /**
    * Filtro al que corresponden las variantes de este producto.
    *
@@ -73,6 +108,29 @@ const variantSchema = new Schema<IProductVariant>(
   { _id: false }
 );
 
+const customFieldSchema = new Schema<IProductCustomField>({
+  label: { type: String, required: true, trim: true },
+  type: { type: String, enum: ['choice', 'text', 'number'], required: true },
+  required: { type: Boolean, default: false },
+  options: {
+    type: [
+      new Schema<ICustomFieldOption>(
+        {
+          label: { type: String, required: true, trim: true },
+          price: { type: Number, default: 0, min: 0 },
+        },
+        { _id: false },
+      ),
+    ],
+    default: [],
+  },
+  maxLength: { type: Number, min: 1 },
+  min: { type: Number },
+  max: { type: Number },
+  price: { type: Number, default: 0, min: 0 },
+  placeholder: { type: String, trim: true },
+});
+
 const attributeSchema = new Schema<IProductAttribute>(
   {
     filter: { type: Schema.Types.ObjectId, ref: 'ProductFilter', required: true },
@@ -93,6 +151,8 @@ const productSchema = new Schema<IProduct>(
     category: { type: String },
     attributes: { type: [attributeSchema], default: [] },
     variants: { type: [variantSchema], default: [] },
+    // Con `_id`: el pedido manda los valores por campo y el id no cambia si se renombra.
+    customFields: { type: [customFieldSchema], default: [] },
     variantFilter: { type: Schema.Types.ObjectId, ref: 'ProductFilter' },
     preparationDays: { type: Number, default: 0, min: 0 },
     requiresAdvance: { type: Boolean, default: false },

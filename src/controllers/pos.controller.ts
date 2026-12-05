@@ -10,6 +10,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { buildHistoryEntry } from '../services/stateHistory';
 import { applyFulfillmentState, syncOrderStock } from '../services/orderStock';
 import { resolvePaymentState } from '../services/payments';
+import { resolveCustomizations, type CustomizationInput } from '../services/customization';
 
 /**
  * Punto de venta: la venta de mostrador y la caja donde entra la plata.
@@ -243,6 +244,7 @@ interface SaleItemInput {
   unitPrice?: number;
   quantity: number;
   variant?: string;
+  customizations?: CustomizationInput;
 }
 
 /** POST /pos/sales — cobra y entrega en un solo paso. */
@@ -300,6 +302,7 @@ export const createSale = asyncHandler(async (req: Request, res: Response) => {
     if (product.pricingMode === 'quoted' && input.unitPrice === undefined) {
       throw ApiError.badRequest(`"${product.name}" se cotiza: indica el precio`);
     }
+    const { customizations, extra } = resolveCustomizations(product, input.customizations);
 
     return {
       product: product._id,
@@ -307,10 +310,11 @@ export const createSale = asyncHandler(async (req: Request, res: Response) => {
       unitPrice: round2(
         input.unitPrice !== undefined
           ? Number(input.unitPrice)
-          : product.price + (variant?.priceModifier ?? 0),
+          : product.price + (variant?.priceModifier ?? 0) + extra,
       ),
       quantity,
       variant: variant?.name,
+      customizations: customizations.length ? customizations : undefined,
     };
   });
 

@@ -24,6 +24,16 @@ export interface IOrderItem {
   variant?: string;
   /** Per-order detail of the work: "2x3m, texto 'Panaderia Rosa', LED azul". */
   specs?: string;
+  /**
+   * Lo que el cliente completó del producto personalizable, congelado al
+   * pedir: si el dueño renombra el campo después, el pedido no cambia.
+   */
+  customizations?: IOrderCustomization[];
+}
+
+export interface IOrderCustomization {
+  label: string;
+  value: string;
 }
 
 export interface IDeliveryAttempt {
@@ -153,6 +163,15 @@ const orderItemSchema = new Schema<IOrderItem>(
     unitPrice: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1 },
     variant: { type: String },
+    customizations: {
+      type: [
+        new Schema<IOrderCustomization>(
+          { label: { type: String, required: true }, value: { type: String, required: true } },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
     specs: { type: String },
   },
   { _id: false }

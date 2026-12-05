@@ -3,6 +3,7 @@ import { Product } from '../models/Product';
 import { ProductFilter } from '../models/ProductFilter';
 import { ApiError } from '../utils/ApiError';
 import { asyncHandler } from '../utils/asyncHandler';
+import { sanitizeCustomFields } from '../services/customization';
 
 interface AttributeInput {
   filter: string;
@@ -92,7 +93,7 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
   if (!req.auth?.tenantId) throw ApiError.unauthorized();
   const {
     kind, pricingMode, name, description, price, images, category, attributes, variants, stock, trackStock,
-    requiresAdvance, advanceType, advanceValue, preparationDays, lowStockThreshold, variantFilter,
+    requiresAdvance, advanceType, advanceValue, preparationDays, lowStockThreshold, variantFilter, customFields,
   } = req.body;
   if (!name || price === undefined) throw ApiError.badRequest('name and price are required');
 
@@ -112,6 +113,7 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
     attributes:
       mergeAttributes(await sanitizeAttributes(attributes, req.auth.tenantId), derived) ?? [],
     variants,
+    customFields: sanitizeCustomFields(customFields),
     variantFilter: variantFilter || undefined,
     preparationDays,
     requiresAdvance,
@@ -143,7 +145,7 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
   if (!req.auth?.tenantId) throw ApiError.unauthorized();
   const {
     kind, pricingMode, name, description, price, images, category, attributes, variants, stock, trackStock,
-    requiresAdvance, advanceType, advanceValue, preparationDays, lowStockThreshold, variantFilter,
+    requiresAdvance, advanceType, advanceValue, preparationDays, lowStockThreshold, variantFilter, customFields,
   } = req.body;
   const patch: Record<string, unknown> = {};
   if (kind !== undefined) patch.kind = kind;
@@ -154,6 +156,7 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
   if (images !== undefined) patch.images = images;
   if (category !== undefined) patch.category = category;
   if (variants !== undefined) patch.variants = variants;
+  if (customFields !== undefined) patch.customFields = sanitizeCustomFields(customFields);
   if (variantFilter !== undefined) patch.variantFilter = variantFilter || undefined;
 
   if (attributes !== undefined || variantFilter) {

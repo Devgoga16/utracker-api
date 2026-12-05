@@ -16,6 +16,7 @@ import {
   sessionForTenant,
 } from '../services/whatsapp';
 import { syncOrderStock } from '../services/orderStock';
+import { customizationSummary, resolveCustomizations, type CustomizationInput } from '../services/customization';
 
 interface OrderLinkItemInput {
   productId: string;
@@ -91,11 +92,17 @@ export const confirmPublicOrderLink = asyncHandler(async (req: Request, res: Res
   const link = await resolveLinkOrExpire(String(req.params.token));
   if (link.status !== 'pending') throw ApiError.conflict(`Order link is ${link.status}`);
 
-  const { customer: customerInput, deliveryType, delivery, scheduledFor } = req.body as {
+  const { customer: customerInput, deliveryType, delivery, scheduledFor, items: itemsInput } = req.body as {
     customer: { name: string; phone: string; email?: string; address?: string };
     deliveryType?: 'pickup' | 'delivery_third_party' | 'delivery_own';
     delivery?: { address?: string; reference?: string };
     scheduledFor?: { date: string; franja: 'morning' | 'afternoon' | 'evening' };
+    /**
+     * Lo que el cliente completa de cada producto personalizable, en el mismo
+     * orden que los ítems del link: el negocio arma el pedido y quien compra
+     * escribe su nombre, su número, la dedicatoria.
+     */
+    items?: { customizations?: CustomizationInput }[];
   };
   if (!customerInput?.name || !customerInput?.phone) throw ApiError.badRequest('customer.name and customer.phone are required');
   // El calendario depende de esto: un pedido sin fecha no se puede planificar.
@@ -119,17 +126,19 @@ export const confirmPublicOrderLink = asyncHandler(async (req: Request, res: Res
   }
 
   const products = await Product.find({ _id: { $in: link.items.map((i) => i.product) }, tenant: link.tenant });
-  const items = link.items.map((linkItem) => {
+  const items = link.items.map((linkItem, index) => {
     const product = products.find((p) => p._id.equals(linkItem.product));
     if (!product) throw ApiError.conflict('Un producto de este pedido ya no está disponible');
 
     const variant = linkItem.variant ? product.variants.find((v) => v.name === linkItem.variant) : undefined;
+    const { customizations, extra } = resolveCustomizations(product, itemsInput?.[index]?.customizations);
     return {
       product: product._id,
       name: product.name,
-      unitPrice: product.price + (variant?.priceModifier ?? 0),
+      unitPrice: product.price + (variant?.priceModifier ?? 0) + extra,
       quantity: linkItem.quantity,
       variant: linkItem.variant,
+      customizations: customizations.length ? customizations : undefined,
     };
   });
   const totalAmount = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
@@ -165,9 +174,10 @@ export const confirmPublicOrderLink = asyncHandler(async (req: Request, res: Res
   const ownerTenant = await Tenant.findById(link.tenant).select('name phone').lean();
   const session = await sessionForTenant(link.tenant);
   const notifyItems = items.map((i) => ({
-    name: i.name,
+    name: i.variant ? `${i.name} (${i.variant})` : i.name,
     quantity: i.quantity,
     unitPrice: i.unitPrice,
+    detail: customizationSummary(i.customizations),
   }));
 
   if (ownerTenant?.phone) {

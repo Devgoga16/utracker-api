@@ -186,6 +186,15 @@ interface OrderLine {
   name: string;
   quantity: number;
   unitPrice: number;
+  /** La personalización, ya en texto: "Talla: M · Nombre: PÉREZ". */
+  detail?: string;
+}
+
+/** «• Camiseta x1  S/ 45.00», con la personalización debajo si la tiene. */
+function itemLine(i: OrderLine, gap = '  '): string {
+  const line = `• ${i.name} x${i.quantity}${gap}S/ ${(i.unitPrice * i.quantity).toFixed(2)}`;
+  return i.detail ? `${line}
+   _${i.detail}_` : line;
 }
 
 /** Avisa al dueño que le entró un pedido desde un link público o una campaña. */
@@ -204,7 +213,7 @@ export function notifyOwnerNewOrder(opts: {
     `🛒 *Nuevo pedido${source ? ` — ${source}` : ''}*`,
     `Cliente: ${customerName} (${customerPhone})`,
     '',
-    ...items.map((i) => `• ${i.name} x${i.quantity}  S/ ${(i.unitPrice * i.quantity).toFixed(2)}`),
+    ...items.map((i) => itemLine(i)),
     '',
     `*Total: S/ ${total.toFixed(2)}*`,
   ].join('\n');
@@ -267,7 +276,7 @@ export function notifyCustomerNewOrder(opts: {
     '',
     `*Tu pedido en ${businessName}*${source ? `\n_${source}_` : ''}`,
     '',
-    ...items.map((i) => `• ${i.name} x${i.quantity}   S/ ${(i.unitPrice * i.quantity).toFixed(2)}`),
+    ...items.map((i) => itemLine(i, '   ')),
     '',
     `*Total: S/ ${total.toFixed(2)}*`,
   ];
@@ -382,3 +391,4 @@ export function notifyCustomerStateChange(opts: {
 
   void sendWhatsappMessage(customerPhone, lines, opts.session);
 }
+

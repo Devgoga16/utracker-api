@@ -15,6 +15,9 @@ import {
   sessionForTenant,
 } from '../services/whatsapp';
 import { syncOrderStock } from '../services/orderStock';
+import { customizationSummary, resolveCustomizations, type CustomizationInput } from '../services/customization';
+import type { IOrderCustomization } from '../models/Order';
+import { publicCustomFields } from './storefront.controller';
 
 function generateToken(): string {
   return crypto.randomBytes(8).toString('hex');
@@ -177,7 +180,17 @@ export const getPublicCampaign = asyncHandler(async (req: Request, res: Response
     .select('name slug logoUrl phone brandColor')
     .lean();
 
-  res.json({ campaign, tenant });
+  // Lo que el cliente completa de cada producto personalizable, por producto.
+  const products = await Product.find({ _id: { $in: campaign.items.map((i) => i.product) } })
+    .select('customFields')
+    .lean();
+  const customFields = Object.fromEntries(
+    products
+      .filter((p) => p.customFields?.length)
+      .map((p) => [String(p._id), publicCustomFields(p.customFields)]),
+  );
+
+  res.json({ campaign, tenant, customFields });
 });
 
 export const confirmCampaignOrder = asyncHandler(async (req: Request, res: Response) => {
@@ -201,7 +214,7 @@ export const confirmCampaignOrder = asyncHandler(async (req: Request, res: Respo
     scheduledFor,
   } = req.body as {
     customer: { name: string; phone: string; email?: string };
-    orderItems: { productId: string; quantity: number }[];
+    orderItems: { productId: string; quantity: number; customizations?: CustomizationInput }[];
     type: string;
     address?: string;
     scheduledFor?: { date: string; franja: 'morning' | 'afternoon' | 'evening' };
@@ -223,7 +236,16 @@ export const confirmCampaignOrder = asyncHandler(async (req: Request, res: Respo
   }
 
   // Validate stock availability and build order lines
-  const orderLines: { product: any; name: string; unitPrice: number; quantity: number }[] = [];
+  const orderLines: {
+    product: any;
+    name: string;
+    unitPrice: number;
+    quantity: number;
+    customizations?: IOrderCustomization[];
+  }[] = [];
+  const catalog = await Product.find({ _id: { $in: orderItems.map((oi) => oi.productId) } })
+    .select('name customFields')
+    .lean();
 
   for (const oi of orderItems) {
     const item = campaign.items.find((i) => i.product.toString() === oi.productId);
@@ -234,11 +256,17 @@ export const confirmCampaignOrder = asyncHandler(async (req: Request, res: Respo
         `Solo quedan ${available} unidades de "${item.name}" en esta campaña`,
       );
     }
+    // El precio de campaña manda; la personalización solo suma si tiene costo.
+    const product = catalog.find((p) => String(p._id) === oi.productId);
+    const { customizations, extra } = product
+      ? resolveCustomizations({ name: item.name, customFields: product.customFields }, oi.customizations)
+      : { customizations: [], extra: 0 };
     orderLines.push({
       product: item.product,
       name: item.name,
-      unitPrice: item.price,
+      unitPrice: item.price + extra,
       quantity: oi.quantity,
+      customizations: customizations.length ? customizations : undefined,
     });
   }
 
@@ -328,6 +356,7 @@ export const confirmCampaignOrder = asyncHandler(async (req: Request, res: Respo
     name: l.name,
     quantity: l.quantity,
     unitPrice: l.unitPrice,
+    detail: customizationSummary(l.customizations),
   }));
 
   if (ownerTenant?.phone) {

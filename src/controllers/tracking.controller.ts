@@ -101,6 +101,7 @@ export const trackOrder = asyncHandler(async (req: Request, res: Response) => {
       unitPrice: i.unitPrice,
       variant: i.variant,
       specs: i.specs,
+      customizations: i.customizations,
       images: (i.product as unknown as { images?: string[] } | null)?.images ?? [],
     })),
     totalAmount: order.totalAmount,

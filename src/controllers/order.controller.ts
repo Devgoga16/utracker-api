@@ -28,6 +28,7 @@ import {
   syncPaymentState,
   validatedTotal,
 } from '../services/payments';
+import { resolveCustomizations, type CustomizationInput } from '../services/customization';
 
 // Re-exportado: el punto de venta lo usa desde aquí.
 export { resolvePaymentState };
@@ -68,6 +69,8 @@ interface CreateOrderItemInput {
   quantity: number;
   variant?: string;
   specs?: string;
+  /** Lo que completó el cliente del producto personalizable, por id de campo. */
+  customizations?: CustomizationInput;
 }
 
 export const createOrder = asyncHandler(async (req: Request, res: Response) => {
@@ -145,13 +148,17 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
       throw ApiError.badRequest(`"${product.name}" se cotiza por trabajo: indica el precio`);
     }
 
+    // Un precio escrito a mano manda: ya incluye lo que se haya acordado.
+    const { customizations, extra } = resolveCustomizations(product, input.customizations);
+
     return {
       product: product._id,
       name: product.name,
-      unitPrice: input.unitPrice ?? product.price + (variant?.priceModifier ?? 0),
+      unitPrice: input.unitPrice ?? product.price + (variant?.priceModifier ?? 0) + extra,
       quantity: input.quantity,
       variant: input.variant,
       specs: input.specs,
+      customizations: customizations.length ? customizations : undefined,
     };
   });
 

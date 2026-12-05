@@ -20,6 +20,21 @@ const SESSION_TTL_MINUTES = 60;
  * Se arma campo por campo en vez de mandar el documento: así un campo interno
  * que se agregue mañana al modelo no se filtra solo a terceros.
  */
+export function publicCustomFields(fields: any[] | undefined) {
+  return (fields ?? []).map((f: any) => ({
+    id: String(f._id),
+    label: f.label,
+    type: f.type,
+    required: Boolean(f.required),
+    options: f.type === 'choice' ? (f.options ?? []).map((o: any) => ({ label: o.label, price: o.price ?? 0 })) : undefined,
+    maxLength: f.type === 'text' ? f.maxLength : undefined,
+    min: f.type === 'number' ? f.min : undefined,
+    max: f.type === 'number' ? f.max : undefined,
+    price: f.type === 'choice' ? undefined : (f.price ?? 0),
+    placeholder: f.placeholder,
+  }));
+}
+
 function publicProduct(p: Record<string, any>) {
   return {
     id: p._id,
@@ -39,6 +54,9 @@ function publicProduct(p: Record<string, any>) {
       filter: a.filter,
       values: a.values,
     })),
+    // Lo que el cliente completa al pedir. `id` es la llave con la que se
+    // mandan los valores en `items[].customizations`.
+    customFields: publicCustomFields(p.customFields),
     // Lo que la web necesita para mostrar disponibilidad sin exponer el conteo
     // exacto cuando el negocio no lleva control.
     inStock: p.trackStock ? (p.stock ?? 0) > 0 : true,
@@ -138,7 +156,12 @@ export const createCheckoutSession = asyncHandler(async (req: Request, res: Resp
   }
 
   const { items, returnUrl } = req.body as {
-    items?: { productId: string; quantity: number; variant?: string }[];
+    items?: {
+      productId: string;
+      quantity: number;
+      variant?: string;
+      customizations?: Record<string, string>;
+    }[];
     returnUrl?: string;
   };
   if (!items?.length) throw ApiError.badRequest('El carrito está vacío');
@@ -156,6 +179,7 @@ export const createCheckoutSession = asyncHandler(async (req: Request, res: Resp
       product: i.productId,
       quantity: Math.floor(Number(i.quantity)),
       variant: i.variant,
+      customizations: i.customizations,
     })),
     returnUrl: returnUrl?.trim() || undefined,
     expiresAt,
@@ -207,6 +231,7 @@ export const getCheckoutSession = asyncHandler(async (req: Request, res: Respons
       productId: i.product.toString(),
       quantity: i.quantity,
       variant: i.variant,
+      customizations: i.customizations,
     })),
   );
 
@@ -224,6 +249,7 @@ export const getCheckoutSession = asyncHandler(async (req: Request, res: Respons
     items: lines.map((l) => ({
       name: l.name,
       variant: l.variant,
+      customizations: l.customizations,
       quantity: l.quantity,
       unitPrice: l.unitPrice,
       imageUrl: l.imageUrl,
@@ -269,6 +295,7 @@ export const confirmCheckoutSession = asyncHandler(async (req: Request, res: Res
         productId: i.product.toString(),
         quantity: i.quantity,
         variant: i.variant,
+        customizations: i.customizations,
       })),
     },
     'tienda integrada',
